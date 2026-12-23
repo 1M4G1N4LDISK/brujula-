@@ -1,0 +1,11 @@
+{
+  "name": "Brújula de campo",
+  "short_name": "Brújula",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3e6cf",
+  "theme_color": "#c25a1c",
+  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
+}

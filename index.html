@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Brújula de campo</title>
+<meta name="theme-color" content="#c25a1c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3e6cf,#16100b);--ink:light-dark(#2a1a0e,#f1e2c6);--mut:light-dark(#7a5c3e,#b59a76);--line:light-dark(#d9c19a,#3a2b1d);--pan:light-dark(#ead6b4,#221811);--acc:#c25a1c;--ok:#5e3a1c;--warn:#d4a000}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:720px;margin:0 auto;padding:0 16px 40px}
+h2{font-size:19px;margin:28px 0 10px}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);font-weight:600;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.on{background:var(--ok);border-color:var(--ok);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.sm{font-size:13px;color:var(--mut)}
+body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420' fill='none' stroke='%23a8541f' stroke-opacity='.13' stroke-width='1.4'%3E%3Cpath d='M210 60c70 0 140 40 140 120s-60 150-140 150S60 280 70 200s70-140 140-140z'/%3E%3Cpath d='M210 95c50 0 105 30 105 90s-45 110-105 110-110-40-104-95 54-105 104-105z'/%3E%3Cpath d='M212 130c35 0 70 22 70 58s-30 72-70 72-72-28-68-62 33-68 68-68z'/%3E%3Cpath d='M214 165c18 0 36 12 36 26s-16 34-36 34-36-14-34-30 16-30 34-30z'/%3E%3Cpath d='M-20 20c60 10 90-30 150-20M290 410c50-20 90 10 150-5M0 380c40-30 60-10 90-40s40-60 20-90M330 0c10 40 60 50 100 40'/%3E%3Cpath d='M-20 50c70 15 110-25 170-10M300 440c40-30 100 0 140-20'/%3E%3C/svg%3E");background-attachment:fixed}
+@media (prefers-color-scheme:dark){body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420' fill='none' stroke='%23d08a4a' stroke-opacity='.12' stroke-width='1.4'%3E%3Cpath d='M210 60c70 0 140 40 140 120s-60 150-140 150S60 280 70 200s70-140 140-140z'/%3E%3Cpath d='M210 95c50 0 105 30 105 90s-45 110-105 110-110-40-104-95 54-105 104-105z'/%3E%3Cpath d='M212 130c35 0 70 22 70 58s-30 72-70 72-72-28-68-62 33-68 68-68z'/%3E%3Cpath d='M214 165c18 0 36 12 36 26s-16 34-36 34-36-14-34-30 16-30 34-30z'/%3E%3Cpath d='M-20 20c60 10 90-30 150-20M290 410c50-20 90 10 150-5M0 380c40-30 60-10 90-40s40-60 20-90M330 0c10 40 60 50 100 40'/%3E%3Cpath d='M-20 50c70 15 110-25 170-10M300 440c40-30 100 0 140-20'/%3E%3C/svg%3E")}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:44px 16px 16px;background:linear-gradient(165deg,#e0a458 0%,#c25a1c 55%,#6b2c10 100%);color:#fff}
+header svg{position:absolute;inset:0;width:100%;height:100%}
+header h1,#gps{position:relative}
+header h1{margin:0;font-size:30px;line-height:1.05;letter-spacing:-.01em}
+header h1 small{display:block;font-size:14px;font-weight:600;opacity:.9;margin-top:4px}
+#gps{font-size:13px;font-weight:700;padding:5px 10px;border-radius:99px;background:rgba(0,0,0,.25);flex:none;max-width:45%;text-align:center}
+</style>
+<header>
+<svg viewBox="0 0 400 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+ <g stroke="#fff" stroke-opacity=".22" stroke-width="2" fill="none">
+  <path d="M0 30H400M0 72H400M0 112H400M40 0V140M110 0V140M175 0V140M250 0V140M318 0V140M380 0V140"/>
+ </g>
+ <g stroke="#fff" stroke-opacity=".38" fill="none">
+  <path d="M-10 150L260 -10" stroke-width="7"/>
+  <path d="M200 150C240 90 300 70 410 60" stroke-width="4" stroke-dasharray="10 7"/>
+ </g>
+ <g fill="#fff" fill-opacity=".14"><rect x="46" y="36" width="58" height="30" rx="3"/><rect x="256" y="78" width="56" height="28" rx="3"/><rect x="181" y="36" width="63" height="30" rx="3"/></g>
+ <g transform="translate(330 22)"><path d="M0 0c-11 0-18 8-18 17 0 13 18 29 18 29s18-16 18-29c0-9-7-17-18-17z" fill="#fff"/><circle cx="0" cy="17" r="6" fill="#8a3b12"/></g>
+</svg>
+<h1>Brújula de campo<small>Recorridos sin internet</small></h1><span id="gps">GPS: buscando…</span></header>
+
+<main>
+<style>
+#dialw{position:relative;width:min(86vw,380px);aspect-ratio:1;margin:18px auto 6px}
+#dialw svg{width:100%;height:100%;display:block}
+#hdg{text-align:center;font-size:48px;font-weight:800;line-height:1}
+#hsrc{text-align:center}
+#tgtbar{display:none;margin:14px 0 0;padding:12px 14px;border-radius:12px;background:var(--acc);color:#fff;font-weight:600}
+#tgtbar b{font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.cell{background:var(--pan);border-radius:10px;padding:8px 12px}
+.cell div:last-child{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+</style>
+<div id="dialw">
+<svg viewBox="-200 -200 400 400" aria-label="Brújula">
+ <g id="rose"></g>
+ <g id="tarrow" style="display:none"><path d="M0,-150 L16,-118 L5,-118 L5,-70 L-5,-70 L-5,-118 L-16,-118 Z" fill="var(--acc)"/></g>
+ <path d="M0,-196 L12,-174 L-12,-174 Z" fill="var(--ink)"/>
+ <circle r="6" fill="var(--ink)"/>
+</svg>
+</div>
+<div id="hdg">—°</div>
+<div id="hsrc" class="sm">Toca «Activar brújula»</div>
+<div id="tgtbar"></div>
+
+<div class="row" style="margin-top:16px">
+ <button class="p" id="bComp">Activar brújula</button>
+ <button id="bSave">Guardar punto</button>
+ <button id="bRec">Grabar recorrido</button>
+ <button id="bWake">Pantalla encendida</button>
+</div>
+
+<div class="grid">
+ <div class="cell"><div class="sm">Latitud</div><div id="lat">—</div></div>
+ <div class="cell"><div class="sm">Longitud</div><div id="lon">—</div></div>
+ <div class="cell"><div class="sm">Precisión</div><div id="acc">—</div></div>
+ <div class="cell"><div class="sm">Recorrido</div><div id="tdist">0 m</div></div>
+</div>
+<div class="row" style="margin-top:8px"><button id="bCopy">Copiar coordenadas</button></div>
+
+<style>
+#saveF{display:none;margin-top:14px;padding:14px;border-radius:12px;background:var(--pan)}
+#saveF label{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
+</style>
+<form id="saveF">
+ <strong>Nuevo punto en tu posición actual</strong>
+ <label for="pName">Nombre</label><input id="pName" placeholder="Ej. Predio Calle 5 esquina">
+ <label for="pNote">Nota</label><input id="pNote" placeholder="Ej. Terreno baldío con barda">
+ <div class="row" style="margin-top:12px"><button class="p" type="submit">Guardar</button><button type="button" id="bCancel">Cancelar</button></div>
+</form>
+
+<h2>Ir a un punto</h2>
+<form id="goF" class="row">
+ <input id="goIn" style="flex:1 1 220px" placeholder="19.4326, -99.1332">
+ <button class="p" type="submit">Ir</button>
+ <button type="button" id="bStop">Quitar destino</button>
+</form>
+<p class="sm">Pega coordenadas copiadas de Google Maps (antes de salir) o toca «Ir» en un punto guardado.</p>
+
+<style>
+#list{list-style:none;padding:0;margin:0}
+#list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+#list .t{flex:1}
+#list .t b{display:block}
+#list button{padding:0 12px}
+</style>
+<h2>Puntos guardados</h2>
+<ul id="list"></ul>
+<p id="empty" class="sm">Aún no hay puntos.</p>
+
+<h2>Croquis</h2>
+<canvas id="map" style="width:100%;height:320px;border-radius:12px;background:var(--pan);display:block"></canvas>
+<p class="sm">Norte arriba. Naranja: tu recorrido y destino. Sin mapa de fondo: solo tus puntos.</p>
+
+<h2>Exportar</h2>
+<div class="row">
+ <button id="bCsvP">CSV de puntos</button>
+ <button id="bCsvT">CSV del recorrido</button>
+ <button id="bCopyAll">Copiar puntos</button>
+ <button id="bClrT">Borrar recorrido</button>
+</div>
+<p id="msg" class="sm" aria-live="polite"></p>
+
+<h2>Ajustes</h2>
+<label for="dec" class="sm">Declinación magnética (grados, este positivo). En CDMX ronda +4°.</label>
+<input id="dec" type="number" step="0.1" inputmode="decimal" style="max-width:140px;margin-top:4px">
+<p class="sm">Funciona sin internet: el GPS y la brújula son del teléfono. Sin datos, el primer posicionamiento puede tardar 1–2 minutos; hazlo al aire libre. Aleja el teléfono de metal y autos para que la brújula no se desvíe; si gira raro, mueve el teléfono en forma de 8.</p>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const KEY='brujula-campo-v1';
+const S={pos:null,mag:null,src:'',pts:[],trk:[],rec:false,tgt:null,dec:4,sh:null};
+try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');Object.assign(S,{pts:d.pts||[],trk:d.trk||[],tgt:d.tgt||null,dec:d.dec??4})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({pts:S.pts,trk:S.trk,tgt:S.tgt,dec:S.dec}))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI,norm=a=>((a%360)+360)%360;
+const dist=(a,b)=>{const R=6371000,dl=rad(b.lat-a.lat),dn=rad(b.lon-a.lon),x=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const bear=(a,b)=>{const y=Math.sin(rad(b.lon-a.lon))*Math.cos(rad(b.lat)),x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lon-a.lon));return norm(deg(Math.atan2(y,x)))};
+const fd=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(2)+' km';
+const card=h=>['N','NE','E','SE','S','SO','O','NO'][Math.round(h/45)%8];
+const msg=t=>{$('msg').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('msg').textContent='',4000)};
+const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())};
+
+/* rosa */
+{let g='';const lab={0:'N',90:'E',180:'S',270:'O',45:'NE',135:'SE',225:'SO',315:'NO'};
+g+='<circle r="196" fill="var(--acc)"/><circle r="190" fill="var(--pan)"/><circle r="150" fill="none" stroke="var(--line)" stroke-width="1.5"/><circle r="72" fill="none" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 6"/>';
+for(let a=0;a<360;a+=5){const big=a%30===0,r1=big?160:a%10===0?170:176;const x1=Math.sin(rad(a))*r1,y1=-Math.cos(rad(a))*r1,x2=Math.sin(rad(a))*186,y2=-Math.cos(rad(a))*186;g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--ink)" stroke-width="${big?3:1.5}"/>`}
+for(const k in lab){const a=+k,r=k%90?118:134,main=!(k%90);g+=`<text x="${Math.sin(rad(a))*r}" y="${-Math.cos(rad(a))*r}" text-anchor="middle" dominant-baseline="central" font-size="${main?34:20}" font-weight="800" fill="${a===0?'var(--acc)':'var(--ink)'}" transform="rotate(${a} ${Math.sin(rad(a))*r} ${-Math.cos(rad(a))*r})">${lab[k]}</text>`}
+g+='<path d="M0,-96 L10,0 L0,10 L-10,0 Z" fill="var(--acc)"/><path d="M0,96 L10,0 L0,-10 L-10,0 Z" fill="var(--mut)"/>';
+$('rose').innerHTML=g}
+
+/* rumbo verdadero */
+const heading=()=>{if(S.mag!=null)return norm(S.mag+S.dec);if(S.pos&&S.pos.hd!=null&&S.pos.sp>0.7)return S.pos.hd;return null};
+
+/* GPS */
+if('geolocation' in navigator){
+ navigator.geolocation.watchPosition(p=>{
+  const c=p.coords;S.pos={lat:c.latitude,lon:c.longitude,acc:c.accuracy,hd:c.heading,sp:c.speed,alt:c.altitude};
+  if(S.rec&&c.accuracy<=35){const l=S.trk[S.trk.length-1];if(!l||dist(l,S.pos)>=5){S.trk.push({lat:c.latitude,lon:c.longitude,acc:Math.round(c.accuracy),t:stamp()});save()}}
+  ui();
+ },e=>{$('gps').textContent=e.code===1?'GPS: permiso negado':'GPS: sin señal';},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+}else $('gps').textContent='GPS no disponible';
+
+/* brújula */
+let compOn=false;
+const onOri=e=>{let h=null;
+ if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;
+ else if(e.alpha!=null&&(e.absolute||e.type==='deviceorientationabsolute'))h=360-e.alpha;
+ if(h==null)return;
+ const so=(screen.orientation&&screen.orientation.angle)||window.orientation||0;
+ S.mag=norm(h+so);S.src='Brújula del teléfono'};
+$('bComp').onclick=async()=>{
+ if(compOn)return;
+ try{
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+   const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){msg('Permiso de brújula negado');return}
+   addEventListener('deviceorientation',onOri,true);
+  }else if('ondeviceorientationabsolute' in window)addEventListener('deviceorientationabsolute',onOri,true);
+  else addEventListener('deviceorientation',onOri,true);
+  compOn=true;$('bComp').textContent='Brújula activa';$('bComp').className='on';
+  setTimeout(()=>{if(S.mag==null)msg('Este teléfono no da brújula al navegador; se usará el rumbo del GPS al caminar.')},3000);
+ }catch(e){msg('No se pudo activar la brújula')}
+};
+
+/* animación */
+const loop=()=>{const h=heading();
+ if(h!=null){if(S.sh==null)S.sh=h;let d=((h-S.sh+540)%360)-180;S.sh=norm(S.sh+d*0.2);
+  $('rose').setAttribute('transform',`rotate(${-S.sh})`);
+  $('hdg').textContent=Math.round(h)+'° '+card(h);
+  $('hsrc').textContent=S.mag!=null?'Rumbo: brújula del teléfono (norte verdadero)':'Rumbo: GPS (solo mientras caminas)';
+ }else{$('hdg').textContent='—°'}
+ const ta=$('tarrow');
+ if(S.tgt&&S.pos){const b=bear(S.pos,S.tgt),rel=h!=null?b-S.sh:b;ta.style.display='';ta.setAttribute('transform',`rotate(${rel})`)}else ta.style.display='none';
+ requestAnimationFrame(loop)};
+requestAnimationFrame(loop);
+
+/* interfaz */
+const ui=()=>{const p=S.pos;
+ if(p){$('lat').textContent=p.lat.toFixed(6);$('lon').textContent=p.lon.toFixed(6);$('acc').textContent='±'+Math.round(p.acc)+' m';
+  $('gps').textContent=p.acc<=15?'GPS: buena señal':p.acc<=50?'GPS: señal regular':'GPS: señal débil'}
+ let td=0;for(let i=1;i<S.trk.length;i++)td+=dist(S.trk[i-1],S.trk[i]);$('tdist').textContent=fd(td)+(S.rec?' ●':'');
+ const tb=$('tgtbar');
+ if(S.tgt){tb.style.display='block';
+  if(p){const b=bear(p,S.tgt),d=dist(p,S.tgt),h=heading();let turn='';
+   if(h!=null){const r=((b-h+540)%360)-180;turn=Math.abs(r)<10?' · de frente':r>0?` · ${Math.round(r)}° a la derecha`:` · ${Math.round(-r)}° a la izquierda`}
+   tb.innerHTML=`Hacia ${esc(S.tgt.name)}: <b>${fd(d)}</b> · rumbo ${Math.round(b)}° ${card(b)}${turn}${d<Math.max(10,p.acc)?' · ¡llegaste!':''}`}
+  else tb.textContent='Destino: '+S.tgt.name+' (esperando GPS)'}
+ else tb.style.display='none';
+ $('bRec').textContent=S.rec?'Detener recorrido':'Grabar recorrido';$('bRec').className=S.rec?'on':'';
+ list();draw()};
+
+const list=()=>{$('empty').style.display=S.pts.length?'none':'';
+ $('list').innerHTML=S.pts.map((q,i)=>{const extra=S.pos?` · ${fd(dist(S.pos,q))} · ${Math.round(bear(S.pos,q))}° ${card(bear(S.pos,q))}`:'';
+  return `<li><div class="t"><b>${esc(q.name)}</b><span class="sm">${esc(q.note||'')}${q.note?' · ':''}${q.lat.toFixed(5)}, ${q.lon.toFixed(5)}${extra}</span></div><button data-go="${i}">Ir</button><button data-del="${i}" aria-label="Borrar">✕</button></li>`}).join('')};
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.go!=null){S.tgt={...S.pts[+b.dataset.go]};save();ui();scrollTo({top:0,behavior:'smooth'})}
+ if(b.dataset.del!=null){const i=+b.dataset.del;if(b.dataset.sure){S.pts.splice(i,1);save();ui()}else{b.dataset.sure=1;b.textContent='¿Borrar?';setTimeout(()=>{b.textContent='✕';delete b.dataset.sure},3000)}}};
+
+/* guardar */
+$('bSave').onclick=()=>{if(!S.pos){msg('Espera a que el GPS tenga posición');return}$('saveF').style.display='block';$('pName').value='Punto '+(S.pts.length+1);$('pNote').value='';$('pName').focus()};
+$('bCancel').onclick=()=>$('saveF').style.display='none';
+$('saveF').onsubmit=e=>{e.preventDefault();if(!S.pos)return;const p=S.pos;
+ S.pts.push({name:$('pName').value.trim()||'Punto '+(S.pts.length+1),note:$('pNote').value.trim(),lat:p.lat,lon:p.lon,acc:Math.round(p.acc),t:stamp()});
+ save();$('saveF').style.display='none';msg('Punto guardado');ui()};
+
+/* ir a */
+$('goF').onsubmit=e=>{e.preventDefault();const m=$('goIn').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
+ if(!m){msg('Escribe latitud y longitud, ej. 19.4326, -99.1332');return}
+ const lat=+m[1],lon=+m[2];if(Math.abs(lat)>90||Math.abs(lon)>180){msg('Coordenadas fuera de rango');return}
+ S.tgt={name:'destino '+lat.toFixed(4)+', '+lon.toFixed(4),lat,lon};save();ui();scrollTo({top:0,behavior:'smooth'})};
+$('bStop').onclick=()=>{S.tgt=null;save();ui()};
+
+$('bRec').onclick=()=>{S.rec=!S.rec;msg(S.rec?'Grabando recorrido':'Recorrido detenido');ui()};
+$('bClrT').onclick=e=>{const b=e.target;if(b.dataset.sure){S.trk=[];save();ui();b.textContent='Borrar recorrido';delete b.dataset.sure}else{b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{b.textContent='Borrar recorrido';delete b.dataset.sure},3000)}};
+
+/* pantalla encendida */
+let wl=null;
+$('bWake').onclick=async()=>{try{if(wl){await wl.release();wl=null;$('bWake').className='';return}
+ wl=await navigator.wakeLock.request('screen');$('bWake').className='on';wl.addEventListener('release',()=>{wl=null;$('bWake').className=''})}catch(e){msg('Tu navegador no permite mantener la pantalla encendida')}};
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&$('bWake').className==='on'&&!wl){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}});
+
+/* copiar / exportar */
+const copy=async t=>{try{await navigator.clipboard.writeText(t);msg('Copiado')}catch(e){msg('No se pudo copiar')}};
+$('bCopy').onclick=()=>S.pos?copy(S.pos.lat.toFixed(6)+', '+S.pos.lon.toFixed(6)):msg('Sin posición aún');
+const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+const csvP=()=>'nombre,nota,latitud,longitud,precision_m,fecha\n'+S.pts.map(p=>[q(p.name),q(p.note),p.lat,p.lon,p.acc,q(p.t)].join(',')).join('\n');
+const csvT=()=>'orden,latitud,longitud,precision_m,fecha\n'+S.trk.map((p,i)=>[i+1,p.lat,p.lon,p.acc,q(p.t)].join(',')).join('\n');
+const dl=(name,txt)=>{try{const u=URL.createObjectURL(new Blob(['\ufeff'+txt],{type:'text/csv'}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){copy(txt)}};
+const day=()=>stamp().slice(0,10);
+$('bCsvP').onclick=()=>S.pts.length?dl('puntos_'+day()+'.csv',csvP()):msg('No hay puntos');
+$('bCsvT').onclick=()=>S.trk.length?dl('recorrido_'+day()+'.csv',csvT()):msg('No hay recorrido');
+$('bCopyAll').onclick=()=>S.pts.length?copy(csvP()):msg('No hay puntos');
+
+/* declinación */
+$('dec').value=S.dec;$('dec').oninput=e=>{const v=parseFloat(e.target.value);if(!isNaN(v)){S.dec=v;save()}};
+
+/* croquis */
+const cv=$('map');
+const draw=()=>{const w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1;if(!w)return;
+ if(cv.width!==w*r){cv.width=w*r;cv.height=h*r}
+ const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);
+ const cs=getComputedStyle(document.body),ink=cs.color,acc='#c25a1c';
+ const all=[...S.trk,...S.pts];if(S.pos)all.push(S.pos);if(S.tgt)all.push(S.tgt);
+ if(!all.length){c.fillStyle=ink;c.font='14px system-ui';c.textAlign='center';c.fillText('Aquí aparecerán tus puntos y recorrido',w/2,h/2);return}
+ const o=S.pos||all[0],k=Math.cos(rad(o.lat));
+ const P=p=>[(p.lon-o.lon)*111320*k,(p.lat-o.lat)*110540];
+ let mx=40;for(const p of all){const [x,y]=P(p);mx=Math.max(mx,Math.abs(x),Math.abs(y))}
+ const s=(Math.min(w,h)/2-28)/mx,X=p=>w/2+P(p)[0]*s,Y=p=>h/2-P(p)[1]*s;
+ if(S.trk.length>1){c.strokeStyle=acc;c.lineWidth=3;c.lineJoin='round';c.beginPath();S.trk.forEach((p,i)=>i?c.lineTo(X(p),Y(p)):c.moveTo(X(p),Y(p)));c.stroke()}
+ c.font='600 12px system-ui';c.textAlign='left';
+ for(const p of S.pts){c.fillStyle=ink;c.beginPath();c.arc(X(p),Y(p),5,0,7);c.fill();c.fillText(p.name.slice(0,22),X(p)+8,Y(p)+4)}
+ if(S.tgt){c.strokeStyle=acc;c.lineWidth=3;c.beginPath();c.arc(X(S.tgt),Y(S.tgt),9,0,7);c.stroke()}
+ if(S.pos){c.fillStyle='#1e6ff2';c.beginPath();c.arc(X(S.pos),Y(S.pos),7,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke()}
+ let m=[10,20,50,100,200,500,1000,2000,5000].find(v=>v*s>60)||5000;
+ c.strokeStyle=ink;c.lineWidth=2;c.beginPath();c.moveTo(12,h-14);c.lineTo(12+m*s,h-14);c.stroke();c.fillStyle=ink;c.fillText(fd(m),12,h-20);
+ c.textAlign='center';c.font='800 14px system-ui';c.fillText('N ↑',w-22,22)};
+new ResizeObserver(draw).observe(cv);
+
+/* modo sin internet */
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+ui();
+}
+</script>
+</body>
+</html>
