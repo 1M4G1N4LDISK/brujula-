@@ -94,6 +94,20 @@ label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;
 </div>
 <p id="msg" class="sm" aria-live="polite"></p>
 <p class="sm" style="margin-top:0">Punto azul: tú; el cono marca hacia dónde ves. Toca el mapa para copiar coordenadas exactas, ir a ese lugar o guardar ahí un punto.</p>
+<h2 style="margin-top:18px">Ir a un punto</h2>
+<style>
+#sug{list-style:none;margin:6px 0 0;padding:0;border-radius:10px;overflow:hidden;border:1px solid var(--line);display:none}
+#sug li button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--pan);font-weight:600;min-height:46px}
+#sug li:last-child button{border-bottom:0}
+#sug small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+</style>
+<form id="goF" class="row" autocomplete="off">
+ <input id="goIn" style="flex:1 1 220px" placeholder="J Ma Iglesias 47 · o 19.4326, -99.1332" enterkeyhint="go">
+ <button class="p" type="submit">Ir</button>
+ <button type="button" id="bStop">Quitar destino</button>
+</form>
+<ul id="sug"></ul>
+<p class="sm">Escribe la dirección del predio (calle y número, como en la plataforma) o pega coordenadas. Funciona sin internet para los predios de Tabacalera y tus puntos guardados.</p>
 <style>
 #saveF{display:none;margin-top:14px;padding:14px;border-radius:12px;background:var(--pan)}
 #saveF label{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
@@ -124,13 +138,7 @@ label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;
 </div>
 <div class="row" style="margin-top:8px"><button id="bCopy">Copiar coordenadas</button></div>
 
-<h2>Ir a un punto</h2>
-<form id="goF" class="row">
- <input id="goIn" style="flex:1 1 220px" placeholder="19.4326, -99.1332">
- <button class="p" type="submit">Ir</button>
- <button type="button" id="bStop">Quitar destino</button>
-</form>
-<p class="sm">Pega coordenadas copiadas de Google Maps (antes de salir) o toca «Ir» en un punto guardado.</p>
+
 
 <style>
 #list{list-style:none;padding:0;margin:0}
@@ -177,6 +185,7 @@ label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;
 </main>
 
 <script src="leaflet.js"></script>
+<script src="predios_tabacalera.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -285,11 +294,35 @@ $('saveF').onsubmit=e=>{e.preventDefault();const p=saveAt||S.pos;if(!p)return;
  S.pts.push({name:$('pName').value.trim()||'Punto '+(S.pts.length+1),note:$('pNote').value.trim()+(saveAt?(($('pNote').value.trim()?' · ':'')+'ubicado en el mapa'):''),lat:p.lat,lon:p.lon,acc:p.acc==null?'':Math.round(p.acc),t:stamp()});saveAt=null;
  save();$('saveF').style.display='none';msg('Punto guardado');ui()};
 
-/* ir a */
-$('goF').onsubmit=e=>{e.preventDefault();const m=$('goIn').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
- if(!m){msg('Escribe latitud y longitud, ej. 19.4326, -99.1332');return}
- const lat=+m[1],lon=+m[2];if(Math.abs(lat)>90||Math.abs(lon)>180){msg('Coordenadas fuera de rango');return}
- S.tgt={name:'destino '+lat.toFixed(4)+', '+lon.toFixed(4),lat,lon};save();ui();scrollTo({top:0,behavior:'smooth'})};
+/* ir a: coordenadas o direccion */
+const nrm=s=>' '+String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()+' ';
+const ALIAS=[[' jose maria ',' j ma '],[' jose ma ',' j ma '],[' jose ',' j '],[' maria ',' ma '],[' alba ',' alva '],[' general ',' gral '],[' avenida ',' '],[' av ',' '],[' calle ',' '],[' cl ',' '],[' pza ',' plaza '],[' maestro ',' '],[' num ',' '],[' no ',' '],[' numero ',' ']];
+const key=s=>{let t=nrm(s);for(let k=0;k<3;k++)for(const [a,b] of ALIAS)t=t.split(a).join(b);return t.trim().split(' ').filter(Boolean)};
+let IDX=null;
+const buildIdx=()=>{IDX=[];for(const p of (window.PREDIOS||[]))IDX.push({n:p[0],lat:p[1],lon:p[2],k:key(p[0]),src:'Predio de Tabacalera'});
+ for(const p of S.pts)IDX.push({n:p.name,lat:p.lat,lon:p.lon,k:key(p.name+' '+(p.note||'')),src:'Punto guardado'});
+ for(const r of (REG&&REG.registros)||[])IDX.push({n:r.dir,lat:r.lat,lon:r.lng,k:key(r.dir),src:'Registro'})};
+const search=q=>{const qk=key(q);if(!qk.length)return[];buildIdx();
+ const nums=qk.filter(w=>/^\d/.test(w)),words=qk.filter(w=>!/^\d/.test(w));const res=[];
+ for(const it of IDX){let sc=0,ok=true;
+  for(const n of nums){if(it.k.includes(n))sc+=3;else if(it.k.some(w=>w.startsWith(n)))sc+=1;else{ok=false;break}}
+  if(!ok)continue;
+  for(const w of words){if(it.k.some(x=>x===w))sc+=2;else if(it.k.some(x=>x.startsWith(w)||(x.length>2&&w.startsWith(x))))sc+=1;else{ok=false;break}}
+  if(ok&&sc>0)res.push([sc,it])}
+ res.sort((a,b)=>b[0]-a[0]||a[1].n.length-b[1].n.length);return res.slice(0,8).map(x=>x[1])};
+const coordsOf=v=>{const m=v.match(/^\s*(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)\s*$/);return m?[+m[1],+m[2]]:null};
+const sugUl=$('sug');let sugs=[];
+const showSug=()=>{const v=$('goIn').value;sugs=coordsOf(v)||v.trim().length<2?[]:search(v);sugUl.textContent='';
+ sugUl.style.display=sugs.length?'block':'none';
+ sugs.forEach((it,i)=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=it.n;
+  const s=document.createElement('small');s.textContent=it.src+(S.pos?' · a '+fd(dist(S.pos,it)):'');b.appendChild(s);b.onclick=()=>pick(it);li.appendChild(b);sugUl.appendChild(li)});
+ if(!sugs.length&&v.trim().length>=3&&!coordsOf(v)&&/[a-z]/i.test(v)){sugUl.style.display='block';const li=document.createElement('li');li.className='sm';li.style.padding='10px 12px';li.textContent='Sin coincidencias. Revisa la calle y el número, o pega coordenadas.';sugUl.appendChild(li)}};
+const pick=it=>{S.tgt={name:it.n,lat:it.lat,lon:it.lon};save();$('goIn').value='';sugUl.style.display='none';$('goIn').blur();ui();if(typeof setF==='function')setF(true);scrollTo({top:0,behavior:'smooth'})};
+$('goIn').addEventListener('input',showSug);
+$('goF').onsubmit=e=>{e.preventDefault();const v=$('goIn').value,c=coordsOf(v);
+ if(c){const [lat,lon]=c;if(Math.abs(lat)>90||Math.abs(lon)>180){msg('Coordenadas fuera de rango');return}
+  pick({n:'destino '+lat.toFixed(4)+', '+lon.toFixed(4),lat,lon});return}
+ const r=search(v);if(r.length)pick(r[0]);else msg('No encontré esa dirección; revisa calle y número o pega coordenadas')};
 $('bStop').onclick=()=>{S.tgt=null;save();ui()};
 
 $('bRec').onclick=()=>{S.rec=!S.rec;msg(S.rec?'Grabando recorrido':'Recorrido detenido');ui()};
