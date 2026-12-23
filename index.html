@@ -92,13 +92,15 @@ label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;
  <button id="bSave">Guardar punto</button>
  <button id="bRec">Grabar recorrido</button>
 </div>
+<div id="vcur"></div>
 <p id="msg" class="sm" aria-live="polite"></p>
 <p class="sm" style="margin-top:0">Punto azul: tú; el cono marca hacia dónde ves. Toca el mapa para copiar coordenadas exactas, ir a ese lugar o guardar ahí un punto.</p>
-<h2 style="margin-top:18px">Ir a un punto</h2>
+<h2 style="margin-top:18px">Buscar un predio</h2>
 <style>
 #sug{list-style:none;margin:6px 0 0;padding:0;border-radius:10px;overflow:hidden;border:1px solid var(--line);display:none}
 #sug li button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--pan);font-weight:600;min-height:46px}
 #sug li:last-child button{border-bottom:0}
+#sug li.it{display:flex}#sug li.it .ad{width:auto;flex:none;color:var(--acc);border-left:1px solid var(--line)}
 #sug small{display:block;font-weight:400;color:var(--mut);font-size:12px}
 </style>
 <form id="goF" class="row" autocomplete="off">
@@ -107,7 +109,7 @@ label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;
  <button type="button" id="bStop">Quitar destino</button>
 </form>
 <ul id="sug"></ul>
-<p class="sm">Escribe la dirección del predio (calle y número, como en la plataforma) o pega coordenadas. Funciona sin internet para los predios de Tabacalera y tus puntos guardados.</p>
+<p class="sm">Escribe calle y número, o pega coordenadas. Toca el resultado para ir de una vez, o «+ A visitar» para sumarlo a tu lista. Funciona sin internet para los predios de Tabacalera y tus puntos guardados.</p>
 <style>
 #saveF{display:none;margin-top:14px;padding:14px;border-radius:12px;background:var(--pan)}
 #saveF label{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
@@ -118,6 +120,32 @@ label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;
  <label for="pNote">Nota</label><input id="pNote" placeholder="Ej. Terreno baldío con barda">
  <div class="row" style="margin-top:12px"><button class="p" type="submit">Guardar</button><button type="button" id="bCancel">Cancelar</button></div>
 </form>
+
+<style>
+#vcur{display:none;margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--pan);border:1px solid var(--line)}
+#vcur>b{font-size:20px;line-height:1.25}
+#vcur .row{margin-top:8px}#vcur .row button{flex:1}
+#vlist{list-style:none;padding:0;margin:8px 0 0}
+#vlist li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+#vlist i,.vmk{flex:none;min-width:28px;height:28px;border-radius:14px;color:#fff;font:700 13px/28px system-ui;text-align:center}
+#vlist .t{flex:1}#vlist .t b{display:block;line-height:1.3}
+#vlist li.v .t b{color:var(--mut)}
+#vlist li.cur{box-shadow:inset 4px 0 0 var(--acc);padding-left:10px}
+#vlist button{padding:0 12px}#vlist button:disabled{opacity:.45}
+.vx{flex:1 1 100%}.vx .row{margin-top:8px}
+.vmk{position:absolute;transform:translate(-50%,-50%);border:2px solid #fff;line-height:24px;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+.vmk.cur{transform:translate(-50%,-50%) scale(1.3);box-shadow:0 0 0 4px rgba(194,90,28,.45)}
+#vManyF{display:none;margin-top:10px;padding:14px;border-radius:12px;background:var(--pan)}
+#vManyF textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+</style>
+<h2>Predios a visitar <span id="vCount" class="sm" style="font-weight:400"></span></h2>
+<p id="vEmpty" class="sm">Tu lista está vacía. Agrega predios con el buscador de arriba, tocando el mapa o pegando varias direcciones.</p>
+<div class="row"><button id="vMany" type="button">Agregar varios</button></div>
+<form id="vManyF"><label class="sm" for="vTxt">Una dirección por renglón (o nombre y coordenadas)</label>
+<textarea id="vTxt" rows="5" placeholder="Antonio Caso 30&#10;J Ma Iglesias 47"></textarea>
+<div class="row" style="margin-top:8px"><button class="p" type="submit">Agregar a la lista</button></div><p id="vRes" class="sm" aria-live="polite"></p></form>
+<ol id="vlist"></ol>
+<div id="vTools" class="row" style="margin-top:12px"><button id="vSort" type="button">Ordenar por cercanía</button><button id="vFit" type="button">Ver todos en el mapa</button><button id="vTiles" type="button">Guardar mapa de mi lista</button><button id="vCsv" type="button">Descargar CSV</button><button id="vClr" type="button">Vaciar lista</button></div>
 
 <div id="dialw">
 <svg viewBox="-200 -200 400 400" aria-label="Brújula">
@@ -276,9 +304,9 @@ const ui=()=>{const p=S.pos;
   else tb.textContent='Destino: '+S.tgt.name+' (esperando GPS)'}
  else tb.style.display='none';
  $('bRec').textContent=S.rec?'Detener recorrido':'Grabar recorrido';$('bRec').className=S.rec?'on':'';
- list();draw()};
+ list();draw();vUI()};
 
-const list=()=>{$('empty').style.display=S.pts.length?'none':'';
+const list=()=>{if($('list').querySelector('[data-sure]'))return;$('empty').style.display=S.pts.length?'none':'';
  $('list').innerHTML=S.pts.map((q,i)=>{const extra=S.pos?` · ${fd(dist(S.pos,q))} · ${Math.round(bear(S.pos,q))}° ${card(bear(S.pos,q))}`:'';
   return `<li><div class="t"><b>${esc(q.name)}</b><span class="sm">${esc(q.note||'')}${q.note?' · ':''}${q.lat.toFixed(5)}, ${q.lon.toFixed(5)}${extra}</span></div><button data-go="${i}">Ir</button><button data-del="${i}" aria-label="Borrar">✕</button></li>`}).join('')};
 $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
@@ -315,7 +343,7 @@ const sugUl=$('sug');let sugs=[];
 const showSug=()=>{const v=$('goIn').value;sugs=coordsOf(v)||v.trim().length<2?[]:search(v);sugUl.textContent='';
  sugUl.style.display=sugs.length?'block':'none';
  sugs.forEach((it,i)=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=it.n;
-  const s=document.createElement('small');s.textContent=it.src+(S.pos?' · a '+fd(dist(S.pos,it)):'');b.appendChild(s);b.onclick=()=>pick(it);li.appendChild(b);sugUl.appendChild(li)});
+  const s=document.createElement('small');s.textContent=it.src+(S.pos?' · a '+fd(dist(S.pos,it)):'');b.appendChild(s);b.onclick=()=>pick(it);const a=document.createElement('button');a.type='button';a.className='ad';a.textContent='+ A visitar';a.setAttribute('aria-label','Agregar '+it.n+' a predios a visitar');a.onclick=()=>{addV(it);$('goIn').value='';showSug();$('goIn').focus()};li.className='it';li.appendChild(b);li.appendChild(a);sugUl.appendChild(li)});
  if(!sugs.length&&v.trim().length>=3&&!coordsOf(v)&&/[a-z]/i.test(v)){sugUl.style.display='block';const li=document.createElement('li');li.className='sm';li.style.padding='10px 12px';li.textContent='Sin coincidencias. Revisa la calle y el número, o pega coordenadas.';sugUl.appendChild(li)}};
 const pick=it=>{S.tgt={name:it.n,lat:it.lat,lon:it.lon};save();$('goIn').value='';sugUl.style.display='none';$('goIn').blur();ui();if(typeof setF==='function')setF(true);scrollTo({top:0,behavior:'smooth'})};
 $('goIn').addEventListener('input',showSug);
@@ -364,7 +392,8 @@ const goTo=(name,lat,lon)=>{S.tgt={name,lat,lon};save();ui();M.closePopup();msg(
 M.on('click',e=>{const lat=+e.latlng.lat.toFixed(6),lon=+e.latlng.lng.toFixed(6),txt=lat+', '+lon;
  const d=document.createElement('div');const b=document.createElement('b');b.textContent=txt;d.appendChild(b);
  if(S.pos){const s=document.createElement('span');s.className='sm';s.textContent='A '+fd(dist(S.pos,{lat,lon}))+' de ti';d.appendChild(s)}
- d.appendChild(mkBtns([['Copiar',()=>copy(txt),1],['Ir aquí',()=>goTo('punto '+lat.toFixed(5)+', '+lon.toFixed(5),lat,lon)],['Guardar punto aquí',()=>{M.closePopup();openSave({lat,lon,acc:null})}]]));
+ d.appendChild(mkBtns([['Copiar',()=>copy(txt),1],['Ir aquí',()=>goTo('punto '+lat.toFixed(5)+', '+lon.toFixed(5),lat,lon)],['Guardar punto aquí',()=>{M.closePopup();openSave({lat,lon,acc:null})}],['+ A visitar',()=>{M.closePopup();addV({n:'Lugar '+lat.toFixed(5)+', '+lon.toFixed(5),lat,lon})}]]));
+ const pr=vNear(lat,lon);if(pr){const s=document.createElement('div');s.style.marginTop='8px';s.textContent='Predio más cercano: '+pr.n;d.appendChild(s);d.appendChild(mkBtns([['+ Agregar '+pr.n,()=>{M.closePopup();addV(pr)},1]]))}
  L.popup().setLatLng(e.latlng).setContent(d).openOn(M)});
 /* registros */
 const RKEY='brujula-registros-v1',TIPO={venta:['Venta','#2e7d32'],propietario:['Propietario no identificado','#7b3fa0'],baldio:['Baldío','#8d5a2b'],descartado:['Descartado','#8a8a8a']};
@@ -379,7 +408,7 @@ const regDraw=()=>{regL.clearLayers();const rs=REG&&REG.registros||[];
    add('b',r.dir||'(sin dirección)');add('div',t[0]+(r.col?' · '+r.col:''));
    if(r.tel){const x=document.createElement('div');x.textContent='Tel. '+r.tel;d.appendChild(x)}
    add('div',r.notas,'sm');if(S.pos)add('div','A '+fd(dist(S.pos,{lat:r.lat,lon:r.lng}))+' de ti','sm');
-   d.appendChild(mkBtns([['Ir',()=>goTo(r.dir||'registro',r.lat,r.lng),1],['Copiar coordenadas',()=>copy(r.lat+', '+r.lng)]]));
+   d.appendChild(mkBtns([['Ir',()=>goTo(r.dir||'registro',r.lat,r.lng),1],['+ A visitar',()=>{M.closePopup();addV({n:r.dir||'Registro',lat:r.lat,lon:r.lng})}],['Copiar coordenadas',()=>copy(r.lat+', '+r.lng)]]));
    L.popup().setLatLng([r.lat,r.lng]).setContent(d).openOn(M)})}
  const lg=$('regLeg');lg.textContent='';for(const k in n){const s=document.createElement('span'),i=document.createElement('i');i.style.background=n[k][0];s.appendChild(i);s.appendChild(document.createTextNode(k+' ('+n[k][1]+')'));lg.appendChild(s)}};
 $('regIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
@@ -396,7 +425,7 @@ const draw=()=>{
  trkL.setLatLngs(S.trk.map(p=>[p.lat,p.lon]));
  ptsL.clearLayers();S.pts.forEach((p,i)=>{const m=L.circleMarker([p.lat,p.lon],{radius:6,color:'#fff',weight:2,fillColor:'#2a1a0e',fillOpacity:1}).addTo(ptsL);m.bindTooltip(String(p.name),{permanent:M.getZoom()>=17,direction:'right',offset:[6,0]});
   m.on('click',ev=>{L.DomEvent.stop(ev);const d=document.createElement('div');const b=document.createElement('b');b.textContent=p.name;d.appendChild(b);if(p.note){const s=document.createElement('div');s.className='sm';s.textContent=p.note;d.appendChild(s)}
-   d.appendChild(mkBtns([['Ir',()=>goTo(p.name,p.lat,p.lon),1],['Copiar coordenadas',()=>copy(p.lat.toFixed(6)+', '+p.lon.toFixed(6))]]));L.popup().setLatLng([p.lat,p.lon]).setContent(d).openOn(M)})});
+   d.appendChild(mkBtns([['Ir',()=>goTo(p.name,p.lat,p.lon),1],['+ A visitar',()=>{M.closePopup();addV({n:p.name,lat:p.lat,lon:p.lon})}],['Copiar coordenadas',()=>copy(p.lat.toFixed(6)+', '+p.lon.toFixed(6))]]));L.popup().setLatLng([p.lat,p.lon]).setContent(d).openOn(M)})});
  if(S.tgt){tgtMk.setLatLng([S.tgt.lat,S.tgt.lon]).addTo(M);tgtLine.setLatLngs(S.pos?[[S.pos.lat,S.pos.lon],[S.tgt.lat,S.tgt.lon]]:[])}else{tgtMk.remove();tgtLine.setLatLngs([])}
  if(S.pos){const ll=[S.pos.lat,S.pos.lon];accC.setLatLng(ll).setRadius(S.pos.acc||1).addTo(M);meMk.setLatLng(ll).addTo(M);coneUpd();
   if(first){first=false;M.setView(ll,17)}else if(follow)M.panTo(ll,{animate:false})}};
@@ -422,6 +451,66 @@ $('bTilesReg').onclick=()=>{const rs=REG&&REG.registros||[];if(!rs.length){msg('
  const dy=250/110540;const boxes=rs.map(r=>{const dx=250/(111320*Math.cos(rad(r.lat)));return [r.lat-dy,r.lng-dx,r.lat+dy,r.lng+dx]});
  const all=rs.reduce((a,r)=>[Math.min(a[0],r.lat),Math.min(a[1],r.lng),Math.max(a[2],r.lat),Math.max(a[3],r.lng)],[90,180,-90,-180]);
  const list=[...tilesFor([all],12,14),...tilesFor(boxes,15,TMAX)];dlTiles([...new Set(list)])};
+
+/* predios a visitar: lista del dia, guardada solo en este telefono */
+const VKEY='brujula-visitas-v1',VST={p:'Por visitar',v:'Visitado',r:'Volver después'},VCOL={p:'#c25a1c',v:'#2e7d32',r:'#d4a000'};
+let V=[],vOpen='',vSig='';try{const d=JSON.parse(localStorage.getItem(VKEY)||'[]');if(Array.isArray(d))V=d.filter(x=>x&&isFinite(x.lat)&&isFinite(x.lon))}catch(e){}
+L.Popup.mergeOptions({autoPanPaddingTopLeft:[10,95]});
+const vL=L.layerGroup().addTo(M);
+const vSave=()=>{try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){msg('No se pudo guardar en el teléfono')}};
+const vGet=id=>V.find(x=>x.id===id);
+const vDup=it=>V.find(x=>dist(x,it)<2);
+const vPush=it=>{if(vDup(it))return false;V.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:it.n,lat:it.lat,lon:it.lon,st:'p',note:'',t:''});return true};
+const addV=it=>{const ok=vPush(it);if(ok)vSave();msg(ok?'Agregado a tu lista: '+it.n:it.n+' ya está en tu lista');ui();return ok};
+const vGo=v=>{S.tgt={name:v.name,lat:v.lat,lon:v.lon,vid:v.id};save();M.closePopup();setF(true);if(S.pos)M.panTo([S.pos.lat,S.pos.lon],{animate:false});else M.setView([v.lat,v.lon],17);ui();$('lmapw').scrollIntoView({block:'start',behavior:'smooth'})};
+const vNext=not=>V.find(x=>x.st==='p'&&x.id!==not)||V.find(x=>x.st==='r'&&x.id!==not)||null;
+const vCur=()=>(S.tgt&&S.tgt.vid&&vGet(S.tgt.vid))||null;
+const vMark=(v,st)=>{const was=S.tgt&&S.tgt.vid===v.id;v.st=st;v.t=st==='p'?'':stamp();vSave();
+ if(was&&st!=='p'){const n=st==='r'?V.find(x=>x.st==='p'):vNext(v.id);if(n){vGo(n);msg(VST[st]+': '+v.name+'. Sigue '+n.name);return}S.tgt=null;save();msg('Ya no quedan predios por visitar')}
+ else msg(VST[st]+': '+v.name);ui()};
+const vDist=v=>S.pos?fd(dist(S.pos,v))+' en línea recta':'';
+/* se redibuja solo cuando algo cambia; con cada lectura del GPS solo se actualizan las distancias */
+const vUI=()=>{const cur=vCur(),sig=JSON.stringify([V,vOpen,cur&&cur.id]);
+ if(sig===vSig){document.querySelectorAll('[data-vd]').forEach(e=>{const v=vGet(e.dataset.vd);if(v)e.textContent=vDist(v)});return}
+ vSig=sig;const done=V.filter(x=>x.st==='v').length,nx=cur||vNext();
+ $('vEmpty').style.display=V.length?'none':'';$('vTools').style.display=V.length?'':'none';
+ $('vCount').textContent=V.length?done+' de '+V.length+' visitados':'';
+ $('vcur').style.display=nx?'block':'none';
+ if(nx)$('vcur').innerHTML=`<div class="sm">${cur?'Vas hacia':'Siguiente predio'} · ${V.indexOf(nx)+1} de ${V.length}</div><b>${esc(nx.name)}</b><div class="sm">${nx.note?esc(nx.note)+' · ':''}<span data-vd="${nx.id}">${vDist(nx)}</span></div><div class="row">`+(cur?`<button class="p" data-va="v" data-id="${nx.id}">Visitado ✓</button><button data-va="r" data-id="${nx.id}">Volver después</button>`:`<button class="p" data-va="go" data-id="${nx.id}">Ir</button>`)+'</div>';
+ $('vlist').innerHTML=V.map((v,i)=>`<li class="${v.st}${cur===v?' cur':''}"><i style="background:${VCOL[v.st]}">${v.st==='v'?'✓':i+1}</i><div class="t"><b>${esc(v.name)}</b><span class="sm">${v.st==='p'?'':VST[v.st]+' '+esc(v.t.slice(11,16))+' · '}${v.note?esc(v.note)+' · ':''}<span data-vd="${v.id}">${vDist(v)}</span></span></div><button data-va="go" data-id="${v.id}">Ir</button><button data-va="more" data-id="${v.id}" aria-expanded="${vOpen===v.id}" aria-label="Más opciones de ${esc(v.name)}">⋯</button>`+
+  (vOpen===v.id?`<div class="vx"><label class="sm">Nota<input data-vn="${v.id}" maxlength="200" value="${esc(v.note)}" placeholder="Ej. Tocar el timbre 2"></label><div class="row">`+['v','r','p'].filter(k=>k!==v.st).map(k=>`<button data-va="${k}" data-id="${v.id}">${VST[k]}</button>`).join('')+`<button data-va="up" data-id="${v.id}"${i?'':' disabled'}>Subir</button><button data-va="dn" data-id="${v.id}"${i<V.length-1?'':' disabled'}>Bajar</button><button data-va="del" data-id="${v.id}">Quitar</button></div></div>`:'')+'</li>').join('');
+ vL.clearLayers();V.forEach((v,i)=>{L.marker([v.lat,v.lon],{keyboard:false,zIndexOffset:cur===v?500:v.st==='v'?0:200,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="vmk${cur===v?' cur':''}" style="background:${VCOL[v.st]}">${v.st==='v'?'✓':i+1}</div>`})}).addTo(vL).on('click',ev=>{L.DomEvent.stop(ev);
+  const d=document.createElement('div'),b=document.createElement('b'),s=document.createElement('div');b.textContent=(i+1)+'. '+v.name;s.className='sm';s.textContent=[VST[v.st],v.note,vDist(v)].filter(Boolean).join(' · ');d.append(b,s,mkBtns([['Ir',()=>vGo(v),1],...(v.st==='v'?[]:[['Visitado ✓',()=>{M.closePopup();vMark(v,'v')}]])]));L.popup().setLatLng([v.lat,v.lon]).setContent(d).openOn(M)})})};
+const sure=(b,t,f)=>{if(b.dataset.sure){delete b.dataset.sure;b.textContent=t;f()}else{b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{if(b.dataset.sure){delete b.dataset.sure;b.textContent=t}},3000)}};
+const vClick=e=>{const b=e.target.closest('[data-va]');if(!b)return;const v=vGet(b.dataset.id),a=b.dataset.va;if(!v)return;const i=V.indexOf(v);
+ if(a==='go')return vGo(v);if(a==='more'){vOpen=vOpen===v.id?'':v.id;return ui()}
+ if(VST[a]){vOpen='';return vMark(v,a)}
+ if(a==='up'||a==='dn'){const j=i+(a==='up'?-1:1);if(V[j]){V[i]=V[j];V[j]=v;vSave();ui()}return}
+ if(a==='del')sure(b,'Quitar',()=>{V.splice(i,1);if(S.tgt&&S.tgt.vid===v.id){S.tgt=null;save()}vOpen='';vSave();ui()})};
+$('vlist').onclick=vClick;$('vcur').onclick=vClick;
+$('vlist').onchange=e=>{const v=vGet(e.target.dataset.vn);if(v){v.note=e.target.value.trim();vSave();ui()}};
+$('vSort').onclick=()=>{if(!S.pos){msg('Espera a que el GPS tenga posición');return}
+ const done=V.filter(x=>x.st==='v'),left=V.filter(x=>x.st!=='v');let at=S.pos;while(left.length){let k=0;left.forEach((x,i)=>{if(dist(at,x)<dist(at,left[k]))k=i});at=left.splice(k,1)[0];done.push(at)}
+ V=done;vSave();msg('Lista ordenada desde donde estás');ui()};
+$('vFit').onclick=()=>{setF(false);M.fitBounds(V.map(v=>[v.lat,v.lon]),{padding:[30,30],maxZoom:18});$('lmapw').scrollIntoView({block:'start',behavior:'smooth'})};
+$('vCsv').onclick=()=>dl('visitas_'+day()+'.csv','orden,predio,estado,hora,nota,latitud,longitud\n'+V.map((v,i)=>[i+1,q(v.name),q(VST[v.st]),q(v.t),q(v.note),v.lat,v.lon].join(',')).join('\n'));
+$('vClr').onclick=e=>sure(e.target,'Vaciar lista',()=>{V=[];if(S.tgt&&S.tgt.vid){S.tgt=null;save()}vSave();ui()});
+$('vTiles').onclick=()=>{const dy=200/110540;document.querySelector('details.more').open=true;$('tileMsg').scrollIntoView({block:'center'});
+ dlTiles(tilesFor(V.map(v=>{const dx=200/(111320*Math.cos(rad(v.lat)));return [v.lat-dy,v.lon-dx,v.lat+dy,v.lon+dx]}),14,TMAX))};
+/* agregar varios: una direccion por renglon; solo entra si calle y numero coinciden exactos y sin duda */
+const vMatch=line=>{let t=line.split(' · ')[0].trim().replace(/^\d+\s*[.)]\s+/,'');
+ const c=t.match(/^(.*?)[\s,;:]*(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})\s*$/);
+ if(c&&Math.abs(+c[2])<=90&&Math.abs(+c[3])<=180)return {it:{n:c[1].trim()||'Punto '+(+c[2]).toFixed(5)+', '+(+c[3]).toFixed(5),lat:+c[2],lon:+c[3]}};
+ const k=key(t),nums=k.filter(w=>/^\d/.test(w)),words=k.filter(w=>!/^\d/.test(w));if(!nums.length||!words.length)return {why:'falta calle o número'};
+ const r=IDX.filter(it=>{const n1=it.k.find(w=>/^\d+$/.test(w));return n1&&nums.includes(n1)&&nums.every(n=>it.k.includes(n))&&words.every(w=>it.k.includes(w))});
+ if(!r.length)return {why:'no está en el catastro guardado'};if(r.some(x=>dist(x,r[0])>30))return {why:'hay más de un predio con esos datos'};return {it:r[0]}};
+$('vMany').onclick=()=>{const f=$('vManyF'),o=f.style.display!=='block';f.style.display=o?'block':'none';if(o)$('vTxt').focus()};
+$('vManyF').onsubmit=e=>{e.preventDefault();const ls=$('vTxt').value.split(/\n/).map(x=>x.trim()).filter(Boolean);if(!ls.length)return;buildIdx();
+ let n=0,rep=0;const bad=[];for(const l of ls){const r=vMatch(l);if(r.it){vPush(r.it)?n++:rep++}else bad.push([l,r.why])}
+ vSave();$('vTxt').value=bad.map(x=>x[0]).join('\n');
+ $('vRes').textContent='Agregados: '+n+'.'+(rep?' Ya estaban en la lista: '+rep+'.':'')+(bad.length?' Sin agregar, quedaron arriba para corregir: '+bad.map(x=>x[0]+' ('+x[1]+')').join('; ')+'.':'');ui()};
+/* predio del catastro mas cercano a un punto del mapa */
+const vNear=(lat,lon)=>{let b=null,m=20;for(const p of (window.PREDIOS||[])){const d=dist({lat,lon},{lat:p[1],lon:p[2]});if(d<m){m=d;b={n:p[0],lat:p[1],lon:p[2]}}}return b};
 
 /* modo sin internet */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
