@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="leaflet.css">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3e6cf,#16100b);--ink:light-dark(#2a1a0e,#f1e2c6);--mut:light-dark(#7a5c3e,#b59a76);--line:light-dark(#d9c19a,#3a2b1d);--pan:light-dark(#ead6b4,#221811);--acc:#c25a1c;--ok:#5e3a1c;--warn:#d4a000}
@@ -92,6 +93,33 @@ header h1 small{display:block;font-size:14px;font-weight:600;opacity:.9;margin-t
 <div class="row" style="margin-top:8px"><button id="bCopy">Copiar coordenadas</button></div>
 
 <style>
+#lmapw{position:relative;margin-top:4px}
+#lmap{height:min(70vh,520px);border-radius:12px;border:1px solid var(--line);background:#e8e4dc;z-index:0}
+#mFollow{position:absolute;right:10px;bottom:24px;z-index:500;min-height:44px;width:44px;padding:0;border-radius:50%;font-size:22px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+#mNorth{position:absolute;left:10px;bottom:24px;z-index:500;background:rgba(255,255,255,.9);color:#2a1a0e;border-radius:8px;padding:2px 8px;font:800 13px system-ui;pointer-events:none}
+.me{position:relative;width:60px;height:60px}
+.me .cone{position:absolute;left:0;top:0;width:60px;height:60px;transform-origin:50% 50%}
+.me .dot{position:absolute;left:21px;top:21px;width:18px;height:18px;border-radius:50%;background:#1e6ff2;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+.leaflet-popup-content{font:14px/1.4 system-ui,sans-serif;color:#2a1a0e}
+.leaflet-popup-content b{display:block}
+.pbtn{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pbtn button{min-height:36px;padding:0 10px;font-size:14px;border-radius:8px;border:1px solid #d9c19a;background:#ead6b4;color:#2a1a0e}
+.pbtn button.p{background:#c25a1c;border-color:#c25a1c;color:#fff}
+label.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);font-weight:600;cursor:pointer}
+#regLeg span{display:inline-flex;align-items:center;gap:5px;margin-right:12px}
+#regLeg i{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+</style>
+<h2>Mapa</h2>
+<div id="lmapw"><div id="lmap" aria-label="Mapa con tu ubicación"></div><button id="mFollow" type="button" title="Seguir mi ubicación" aria-label="Seguir mi ubicación">◎</button><span id="mNorth">N ↑</span></div>
+<p class="sm">Punto azul: tú; el cono marca hacia dónde ves (activa la brújula). Toca el mapa para copiar las coordenadas exactas, ir a ese lugar o guardar ahí un punto.</p>
+<div class="row">
+ <button id="bTiles" type="button">Guardar mapa de esta zona</button>
+ <button id="bTilesReg" type="button">Guardar mapa de los registros</button>
+</div>
+<p id="tileMsg" class="sm" aria-live="polite">Para usar el mapa sin internet, guárdalo antes con conexión (de preferencia con wifi). Lo que ya viste también queda guardado.</p>
+
+
+<style>
 #saveF{display:none;margin-top:14px;padding:14px;border-radius:12px;background:var(--pan)}
 #saveF label{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
 </style>
@@ -121,9 +149,14 @@ header h1 small{display:block;font-size:14px;font-weight:600;opacity:.9;margin-t
 <ul id="list"></ul>
 <p id="empty" class="sm">Aún no hay puntos.</p>
 
-<h2>Croquis</h2>
-<canvas id="map" style="width:100%;height:320px;border-radius:12px;background:var(--pan);display:block"></canvas>
-<p class="sm">Norte arriba. Naranja: tu recorrido y destino. Sin mapa de fondo: solo tus puntos.</p>
+<h2>Registros de prospección</h2>
+<div class="row">
+ <label class="btn" for="regIn">Cargar registros (JSON)</label><input type="file" id="regIn" accept=".json,application/json" hidden>
+ <button id="bRegFit" type="button">Ver todos</button>
+ <button id="bRegClr" type="button">Quitar registros</button>
+</div>
+<p id="regInfo" class="sm">Sin registros cargados. Carga el archivo registros_prospeccion.json; se guarda solo en este teléfono.</p>
+<div id="regLeg" class="sm"></div>
 
 <h2>Exportar</h2>
 <div class="row">
@@ -140,6 +173,7 @@ header h1 small{display:block;font-size:14px;font-weight:600;opacity:.9;margin-t
 <p class="sm">Funciona sin internet: el GPS y la brújula son del teléfono. Sin datos, el primer posicionamiento puede tardar 1–2 minutos; hazlo al aire libre. Aleja el teléfono de metal y autos para que la brújula no se desvíe; si gira raro, mueve el teléfono en forma de 8.</p>
 </main>
 
+<script src="leaflet.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -206,7 +240,7 @@ const loop=()=>{const h=heading();
  }else{$('hdg').textContent='—°'}
  const ta=$('tarrow');
  if(S.tgt&&S.pos){const b=bear(S.pos,S.tgt),rel=h!=null?b-S.sh:b;ta.style.display='';ta.setAttribute('transform',`rotate(${rel})`)}else ta.style.display='none';
- requestAnimationFrame(loop)};
+ coneUpd();requestAnimationFrame(loop)};
 requestAnimationFrame(loop);
 
 /* interfaz */
@@ -232,10 +266,12 @@ $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.del!=null){const i=+b.dataset.del;if(b.dataset.sure){S.pts.splice(i,1);save();ui()}else{b.dataset.sure=1;b.textContent='¿Borrar?';setTimeout(()=>{b.textContent='✕';delete b.dataset.sure},3000)}}};
 
 /* guardar */
-$('bSave').onclick=()=>{if(!S.pos){msg('Espera a que el GPS tenga posición');return}$('saveF').style.display='block';$('pName').value='Punto '+(S.pts.length+1);$('pNote').value='';$('pName').focus()};
+let saveAt=null;
+const openSave=at=>{saveAt=at;$('saveF').style.display='block';$('saveF').querySelector('strong').textContent=at?'Nuevo punto en el lugar que tocaste':'Nuevo punto en tu posición actual';$('pName').value='Punto '+(S.pts.length+1);$('pNote').value='';$('saveF').scrollIntoView({block:'center'});$('pName').focus()};
+$('bSave').onclick=()=>{if(!S.pos){msg('Espera a que el GPS tenga posición');return}openSave(null)};
 $('bCancel').onclick=()=>$('saveF').style.display='none';
-$('saveF').onsubmit=e=>{e.preventDefault();if(!S.pos)return;const p=S.pos;
- S.pts.push({name:$('pName').value.trim()||'Punto '+(S.pts.length+1),note:$('pNote').value.trim(),lat:p.lat,lon:p.lon,acc:Math.round(p.acc),t:stamp()});
+$('saveF').onsubmit=e=>{e.preventDefault();const p=saveAt||S.pos;if(!p)return;
+ S.pts.push({name:$('pName').value.trim()||'Punto '+(S.pts.length+1),note:$('pNote').value.trim()+(saveAt?(($('pNote').value.trim()?' · ':'')+'ubicado en el mapa'):''),lat:p.lat,lon:p.lon,acc:p.acc==null?'':Math.round(p.acc),t:stamp()});saveAt=null;
  save();$('saveF').style.display='none';msg('Punto guardado');ui()};
 
 /* ir a */
@@ -269,31 +305,92 @@ $('bCopyAll').onclick=()=>S.pts.length?copy(csvP()):msg('No hay puntos');
 /* declinación */
 $('dec').value=S.dec;$('dec').oninput=e=>{const v=parseFloat(e.target.value);if(!isNaN(v)){S.dec=v;save()}};
 
-/* croquis */
-const cv=$('map');
-const draw=()=>{const w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1;if(!w)return;
- if(cv.width!==w*r){cv.width=w*r;cv.height=h*r}
- const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);
- const cs=getComputedStyle(document.body),ink=cs.color,acc='#c25a1c';
- const all=[...S.trk,...S.pts];if(S.pos)all.push(S.pos);if(S.tgt)all.push(S.tgt);
- if(!all.length){c.fillStyle=ink;c.font='14px system-ui';c.textAlign='center';c.fillText('Aquí aparecerán tus puntos y recorrido',w/2,h/2);return}
- const o=S.pos||all[0],k=Math.cos(rad(o.lat));
- const P=p=>[(p.lon-o.lon)*111320*k,(p.lat-o.lat)*110540];
- let mx=40;for(const p of all){const [x,y]=P(p);mx=Math.max(mx,Math.abs(x),Math.abs(y))}
- const s=(Math.min(w,h)/2-28)/mx,X=p=>w/2+P(p)[0]*s,Y=p=>h/2-P(p)[1]*s;
- if(S.trk.length>1){c.strokeStyle=acc;c.lineWidth=3;c.lineJoin='round';c.beginPath();S.trk.forEach((p,i)=>i?c.lineTo(X(p),Y(p)):c.moveTo(X(p),Y(p)));c.stroke()}
- c.font='600 12px system-ui';c.textAlign='left';
- for(const p of S.pts){c.fillStyle=ink;c.beginPath();c.arc(X(p),Y(p),5,0,7);c.fill();c.fillText(p.name.slice(0,22),X(p)+8,Y(p)+4)}
- if(S.tgt){c.strokeStyle=acc;c.lineWidth=3;c.beginPath();c.arc(X(S.tgt),Y(S.tgt),9,0,7);c.stroke()}
- if(S.pos){c.fillStyle='#1e6ff2';c.beginPath();c.arc(X(S.pos),Y(S.pos),7,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke()}
- let m=[10,20,50,100,200,500,1000,2000,5000].find(v=>v*s>60)||5000;
- c.strokeStyle=ink;c.lineWidth=2;c.beginPath();c.moveTo(12,h-14);c.lineTo(12+m*s,h-14);c.stroke();c.fillStyle=ink;c.fillText(fd(m),12,h-20);
- c.textAlign='center';c.font='800 14px system-ui';c.fillText('N ↑',w-22,22)};
-new ResizeObserver(draw).observe(cv);
+/* mapa */
+const TILE='https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',TMAX=18;
+const M=L.map('lmap',{zoomControl:true,maxZoom:20}).setView([19.44,-99.13],12);
+L.tileLayer(TILE,{maxZoom:20,maxNativeZoom:TMAX,crossOrigin:true,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(M);
+const regL=L.layerGroup().addTo(M),ptsL=L.layerGroup().addTo(M),trkL=L.polyline([],{color:'#c25a1c',weight:4,opacity:.9}).addTo(M);
+const tgtLine=L.polyline([],{color:'#c25a1c',weight:3,dashArray:'6 8'}).addTo(M),tgtMk=L.circleMarker([0,0],{radius:10,color:'#c25a1c',weight:3,fill:false});
+const accC=L.circle([0,0],{radius:1,color:'#1e6ff2',weight:1,fillOpacity:.12});
+const meMk=L.marker([0,0],{interactive:false,keyboard:false,zIndexOffset:1000,icon:L.divIcon({className:'',iconSize:[60,60],iconAnchor:[30,30],html:'<div class="me"><svg class="cone" viewBox="0 0 60 60" style="display:none"><path d="M30 30 L18 2 A30 30 0 0 1 42 2 Z" fill="#1e6ff2" fill-opacity=".35"/></svg><div class="dot"></div></div>'})});
+let follow=true,first=true;
+const fb=$('mFollow');const setF=v=>{follow=v;fb.className=v?'on':''};setF(true);
+fb.onclick=()=>{setF(!follow);if(follow&&S.pos)M.setView([S.pos.lat,S.pos.lon],Math.max(M.getZoom(),17))};
+M.on('dragstart',()=>setF(false));
+const coneUpd=()=>{const el=meMk.getElement();if(!el)return;const c=el.querySelector('.cone');if(!c)return;
+ if(S.sh==null||heading()==null){c.style.display='none';return}c.style.display='';c.style.transform='rotate('+S.sh+'deg)'};
+const mkBtns=(btns)=>{const d=document.createElement('div');d.className='pbtn';for(const [t,f,p] of btns){const b=document.createElement('button');b.type='button';b.textContent=t;if(p)b.className='p';b.onclick=f;d.appendChild(b)}return d};
+const goTo=(name,lat,lon)=>{S.tgt={name,lat,lon};save();ui();M.closePopup();msg('Destino: '+name)};
+/* tocar el mapa */
+M.on('click',e=>{const lat=+e.latlng.lat.toFixed(6),lon=+e.latlng.lng.toFixed(6),txt=lat+', '+lon;
+ const d=document.createElement('div');const b=document.createElement('b');b.textContent=txt;d.appendChild(b);
+ if(S.pos){const s=document.createElement('span');s.className='sm';s.textContent='A '+fd(dist(S.pos,{lat,lon}))+' de ti';d.appendChild(s)}
+ d.appendChild(mkBtns([['Copiar',()=>copy(txt),1],['Ir aquí',()=>goTo('punto '+lat.toFixed(5)+', '+lon.toFixed(5),lat,lon)],['Guardar punto aquí',()=>{M.closePopup();openSave({lat,lon,acc:null})}]]));
+ L.popup().setLatLng(e.latlng).setContent(d).openOn(M)});
+/* registros */
+const RKEY='brujula-registros-v1',TIPO={venta:['Venta','#2e7d32'],propietario:['Propietario no identificado','#7b3fa0'],baldio:['Baldío','#8d5a2b'],descartado:['Descartado','#8a8a8a']};
+let REG=null;try{REG=JSON.parse(localStorage.getItem(RKEY)||'null')}catch(e){}
+const regDraw=()=>{regL.clearLayers();const rs=REG&&REG.registros||[];
+ $('regInfo').textContent=rs.length?rs.length+' registros cargados'+(REG.fecha?' (archivo del '+REG.fecha+')':'')+'. Toca uno para ver sus datos o ir hacia él.':'Sin registros cargados. Carga el archivo registros_prospeccion.json; se guarda solo en este teléfono.';
+ const n={};for(const r of rs){const t=TIPO[r.tipo]||[r.tipo||'Otro','#c25a1c'];n[t[0]]=[t[1],(n[t[0]]||[0,0])[1]+1];
+  const m=L.circleMarker([r.lat,r.lng],{radius:8,color:'#fff',weight:2,fillColor:t[1],fillOpacity:.95}).addTo(regL);
+  m.bindTooltip(String(r.dir||''),{direction:'top'});
+  m.on('click',ev=>{L.DomEvent.stop(ev);const d=document.createElement('div');
+   const add=(tag,txt,cls)=>{if(!txt)return;const x=document.createElement(tag);x.textContent=txt;if(cls)x.className=cls;d.appendChild(x)};
+   add('b',r.dir||'(sin dirección)');add('div',t[0]+(r.col?' · '+r.col:''));
+   if(r.tel){const x=document.createElement('div');x.textContent='Tel. '+r.tel;d.appendChild(x)}
+   add('div',r.notas,'sm');if(S.pos)add('div','A '+fd(dist(S.pos,{lat:r.lat,lon:r.lng}))+' de ti','sm');
+   d.appendChild(mkBtns([['Ir',()=>goTo(r.dir||'registro',r.lat,r.lng),1],['Copiar coordenadas',()=>copy(r.lat+', '+r.lng)]]));
+   L.popup().setLatLng([r.lat,r.lng]).setContent(d).openOn(M)})}
+ const lg=$('regLeg');lg.textContent='';for(const k in n){const s=document.createElement('span'),i=document.createElement('i');i.style.background=n[k][0];s.appendChild(i);s.appendChild(document.createTextNode(k+' ('+n[k][1]+')'));lg.appendChild(s)}};
+$('regIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+ rd.onload=()=>{try{const j=JSON.parse(rd.result);const arr=(Array.isArray(j)?j:j.registros||[]).filter(r=>r&&isFinite(r.lat)&&isFinite(r.lng)&&Math.abs(r.lat)<=90&&Math.abs(r.lng)<=180).map(r=>({id:String(r.id||''),tipo:String(r.tipo||''),dir:String(r.dir||''),col:String(r.col||''),lat:+r.lat,lng:+r.lng,tel:String(r.tel||''),notas:String(r.notas||'')}));
+  if(!arr.length){msg('El archivo no trae registros con coordenadas');return}
+  REG={fecha:String(j.fecha||''),registros:arr};try{localStorage.setItem(RKEY,JSON.stringify(REG))}catch(x){msg('No se pudieron guardar en el teléfono')}
+  regDraw();M.fitBounds(regL.getLayers().map(m=>m.getLatLng()),{padding:[20,20]});setF(false);msg(arr.length+' registros cargados')}catch(x){msg('No se pudo leer el archivo')}};
+ rd.readAsText(f);e.target.value=''};
+$('bRegFit').onclick=()=>{const l=regL.getLayers();if(!l.length){msg('No hay registros cargados');return}setF(false);M.fitBounds(l.map(m=>m.getLatLng()),{padding:[20,20]})};
+$('bRegClr').onclick=e=>{const b=e.target;if(!REG){msg('No hay registros cargados');return}if(b.dataset.sure){REG=null;try{localStorage.removeItem(RKEY)}catch(x){}regDraw();b.textContent='Quitar registros';delete b.dataset.sure}else{b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{b.textContent='Quitar registros';delete b.dataset.sure},3000)}};
+regDraw();
+/* dibujar posición, puntos, recorrido y destino */
+const draw=()=>{
+ trkL.setLatLngs(S.trk.map(p=>[p.lat,p.lon]));
+ ptsL.clearLayers();S.pts.forEach((p,i)=>{const m=L.circleMarker([p.lat,p.lon],{radius:6,color:'#fff',weight:2,fillColor:'#2a1a0e',fillOpacity:1}).addTo(ptsL);m.bindTooltip(String(p.name),{permanent:M.getZoom()>=17,direction:'right',offset:[6,0]});
+  m.on('click',ev=>{L.DomEvent.stop(ev);const d=document.createElement('div');const b=document.createElement('b');b.textContent=p.name;d.appendChild(b);if(p.note){const s=document.createElement('div');s.className='sm';s.textContent=p.note;d.appendChild(s)}
+   d.appendChild(mkBtns([['Ir',()=>goTo(p.name,p.lat,p.lon),1],['Copiar coordenadas',()=>copy(p.lat.toFixed(6)+', '+p.lon.toFixed(6))]]));L.popup().setLatLng([p.lat,p.lon]).setContent(d).openOn(M)})});
+ if(S.tgt){tgtMk.setLatLng([S.tgt.lat,S.tgt.lon]).addTo(M);tgtLine.setLatLngs(S.pos?[[S.pos.lat,S.pos.lon],[S.tgt.lat,S.tgt.lon]]:[])}else{tgtMk.remove();tgtLine.setLatLngs([])}
+ if(S.pos){const ll=[S.pos.lat,S.pos.lon];accC.setLatLng(ll).setRadius(S.pos.acc||1).addTo(M);meMk.setLatLng(ll).addTo(M);coneUpd();
+  if(first){first=false;M.setView(ll,17)}else if(follow)M.panTo(ll,{animate:false})}};
+M.on('zoomend',()=>draw());
+/* guardar el mapa para usarlo sin internet */
+const t2=(lat,lon,z)=>{const n=2**z,x=Math.floor((lon+180)/360*n),r=rad(lat),y=Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n);return [x,y]};
+const tilesFor=(boxes,z0,z1)=>{const s=new Set();for(const [s1,w1,n1,e1] of boxes)for(let z=z0;z<=z1;z++){const [xa,ya]=t2(n1,w1,z),[xb,yb]=t2(s1,e1,z);for(let x=xa;x<=xb;x++)for(let y=ya;y<=yb;y++)s.add(z+'/'+x+'/'+y)}return [...s]};
+let dling=false;
+const dlTiles=async list=>{if(dling)return;if(!('caches' in window)){$('tileMsg').textContent='Este navegador no permite guardar el mapa.';return}
+ if(list.length>6000){$('tileMsg').textContent='Son demasiados mosaicos ('+list.length+'). Acerca más el mapa.';return}
+ dling=true;try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+ const c=await caches.open('brujula-tiles');let done=0,ok=0,fail=0,i=0;
+ const tm=$('tileMsg'),show=()=>{tm.textContent='Guardando mapa: '+done+' de '+list.length+(fail?' ('+fail+' fallaron)':'')+'…'};
+ const work=async()=>{while(i<list.length){const k=list[i++],u=TILE.replace('{z}/{x}/{y}',k);
+  try{if(!(await c.match(u))){const r=await fetch(u,{mode:'cors'});if(r.ok){await c.put(u,r);ok++}else fail++}else ok++}catch(e){fail++}
+  done++;if(done%20===0)show()}};
+ show();await Promise.all([work(),work(),work(),work()]);dling=false;
+ let est='';try{const q=await navigator.storage.estimate();est=' Espacio usado por la app: '+(q.usage/1048576).toFixed(0)+' MB.'}catch(e){}
+ tm.textContent=fail?'Listo con fallas: se guardaron '+ok+' de '+list.length+' mosaicos. Revisa la conexión y vuelve a tocar el botón para completar.'+est:'Listo: '+ok+' mosaicos guardados; esta zona ya funciona sin internet (acercamiento hasta el nivel '+TMAX+').'+est};
+$('bTiles').onclick=()=>{const b=M.getBounds(),z=M.getZoom();if(z<14){$('tileMsg').textContent='Acerca el mapa a la colonia que quieras guardar (más de cerca).';return}
+ dlTiles(tilesFor([[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()]],Math.max(13,z-2),TMAX))};
+$('bTilesReg').onclick=()=>{const rs=REG&&REG.registros||[];if(!rs.length){msg('Primero carga los registros');return}
+ const dy=250/110540;const boxes=rs.map(r=>{const dx=250/(111320*Math.cos(rad(r.lat)));return [r.lat-dy,r.lng-dx,r.lat+dy,r.lng+dx]});
+ const all=rs.reduce((a,r)=>[Math.min(a[0],r.lat),Math.min(a[1],r.lng),Math.max(a[2],r.lat),Math.max(a[3],r.lng)],[90,180,-90,-180]);
+ const list=[...tilesFor([all],12,14),...tilesFor(boxes,15,TMAX)];dlTiles([...new Set(list)])};
 
 /* modo sin internet */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
+/* destino recibido en la liga: ?ir=lat,lng&n=nombre (p. ej. desde el mapa del Termómetro) */
+try{const qp=new URLSearchParams(location.search),m=(qp.get('ir')||'').match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+ if(m){const lat=+m[1],lon=+m[2];if(Math.abs(lat)<=90&&Math.abs(lon)<=180){S.tgt={name:(qp.get('n')||'').slice(0,80)||('destino '+lat.toFixed(4)+', '+lon.toFixed(4)),lat,lon};save();setF(true);msg('Destino: '+S.tgt.name)}
+  history.replaceState(null,'',location.pathname)}}catch(e){}
 ui();
 }
 </script>
